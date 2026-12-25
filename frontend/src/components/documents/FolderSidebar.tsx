@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { foldersQueryKey, getFolders, createFolder, renameFolder } from '../../services/documentLibrary';
 import type { FolderItem } from '../../types/documents';
+import { ShareFolderDialog } from './ShareFolderDialog';
 
 interface FolderSidebarProps {
   selectedFolderId: string | null;
@@ -43,6 +44,7 @@ export function FolderSidebar({ selectedFolderId, onSelectFolder }: FolderSideba
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameName, setRenameName] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [sharingFolder, setSharingFolder] = useState<FolderItem | null>(null);
 
   const createMutation = useMutation({
     mutationFn: (name: string) => createFolder(name),
@@ -125,7 +127,7 @@ export function FolderSidebar({ selectedFolderId, onSelectFolder }: FolderSideba
         {folders.map((folder) => {
           const isActive = selectedFolderId === folder.id;
           const isSystem = folder.is_system_folder;
-
+          const isAdmin = (folder.current_user_role ?? 'admin') === 'admin';
           const isRenaming = renamingId === folder.id;
 
           return (
@@ -143,17 +145,47 @@ export function FolderSidebar({ selectedFolderId, onSelectFolder }: FolderSideba
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium text-zinc-100">{folder.name}</div>
-                      <div className="text-[11px] text-zinc-400">{folder.document_count} documents</div>
+                      <div className="text-[11px] text-zinc-400">
+                        {folder.document_count} documents
+                        {folder.is_shared ? ` · ${folder.current_user_role ?? 'shared'}` : ''}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       {isSystem ? (
                         <span className="rounded-full border border-emerald-700/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
                           {SYSTEM_FOLDER_LABELS[folder.folder_type] ?? 'System'}
                         </span>
                       ) : (
                         <>
-                          <button type="button" className="text-xs text-zinc-400" onClick={(e) => { e.stopPropagation(); setRenamingId(folder.id); setRenameName(folder.name); setRenameError(null); }}>Edit</button>
-                          <span className="rounded-full border border-zinc-700 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Custom</span>
+                          {isAdmin ? (
+                            <button
+                              type="button"
+                              className="text-xs text-zinc-400 hover:text-zinc-200"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRenamingId(folder.id);
+                                setRenameName(folder.name);
+                                setRenameError(null);
+                              }}
+                            >
+                              Edit
+                            </button>
+                          ) : null}
+                          {isAdmin || folder.is_shared ? (
+                            <button
+                              type="button"
+                              className="text-xs text-emerald-300 hover:text-emerald-200"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSharingFolder(folder);
+                              }}
+                            >
+                              {isAdmin ? 'Share' : 'Team'}
+                            </button>
+                          ) : null}
+                          <span className="rounded-full border border-zinc-700 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                            {folder.is_shared ? 'Shared' : 'Custom'}
+                          </span>
                         </>
                       )}
                     </div>
@@ -175,6 +207,11 @@ export function FolderSidebar({ selectedFolderId, onSelectFolder }: FolderSideba
           );
         })}
       </nav>
+      <ShareFolderDialog
+        folder={sharingFolder}
+        isOpen={Boolean(sharingFolder)}
+        onClose={() => setSharingFolder(null)}
+      />
     </div>
   );
 }

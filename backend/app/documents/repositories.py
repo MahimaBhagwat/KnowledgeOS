@@ -39,11 +39,17 @@ class DocumentRepository:
     async def get_by_id(
         session: AsyncSession, doc_id: UUID, profile_id: UUID, include_deleted: bool = False
     ) -> Optional[Document]:
-        """Retrieve a document by id while enforcing tenant isolation.
+        """Retrieve a document by id if owned by profile_id or in a shared folder."""
+        from sqlalchemy import or_
+        from app.folders.repositories import FolderRepository
 
-        By default soft-deleted documents are excluded unless include_deleted=True.
-        """
-        stmt = select(Document).where(Document.id == doc_id, Document.profile_id == profile_id)
+        accessible_folders = await FolderRepository.get_accessible_folder_ids(session, profile_id)
+        access_filter = (
+            or_(Document.profile_id == profile_id, Document.folder_id.in_(accessible_folders))
+            if accessible_folders
+            else (Document.profile_id == profile_id)
+        )
+        stmt = select(Document).where(Document.id == doc_id, access_filter)
         if not include_deleted:
             stmt = stmt.where(Document.is_deleted == False)
         result = await session.execute(stmt)
@@ -59,11 +65,17 @@ class DocumentRepository:
         skip: int = 0,
         limit: int = 100,
     ) -> List[Document]:
-        """Fetch user documents with optional filtering and pagination.
+        """Fetch user documents (owned or in shared folders) with optional filtering."""
+        from sqlalchemy import or_
+        from app.folders.repositories import FolderRepository
 
-        Results are ordered by created_at descending to surface recent uploads.
-        """
-        stmt = select(Document).where(Document.profile_id == profile_id, Document.is_deleted == is_deleted)
+        accessible_folders = await FolderRepository.get_accessible_folder_ids(session, profile_id)
+        access_filter = (
+            or_(Document.profile_id == profile_id, Document.folder_id.in_(accessible_folders))
+            if accessible_folders
+            else (Document.profile_id == profile_id)
+        )
+        stmt = select(Document).where(access_filter, Document.is_deleted == is_deleted)
 
         if folder_id is not None:
             stmt = stmt.where(Document.folder_id == folder_id)

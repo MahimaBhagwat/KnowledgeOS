@@ -37,8 +37,17 @@ class NoteRepository:
         profile_id: UUID,
         folder_id: Optional[UUID] = None,
     ) -> List[Note]:
-        """Retrieve notes for a user, optionally scoped to a folder, newest first."""
-        stmt = select(Note).where(Note.profile_id == profile_id)
+        """Retrieve notes owned by profile_id or in shared folders, newest first."""
+        from sqlalchemy import or_
+        from app.folders.repositories import FolderRepository
+
+        accessible_folders = await FolderRepository.get_accessible_folder_ids(session, profile_id)
+        access_filter = (
+            or_(Note.profile_id == profile_id, Note.folder_id.in_(accessible_folders))
+            if accessible_folders
+            else (Note.profile_id == profile_id)
+        )
+        stmt = select(Note).where(access_filter)
         if folder_id is not None:
             stmt = stmt.where(Note.folder_id == folder_id)
         stmt = stmt.order_by(Note.created_at.desc())

@@ -16,6 +16,7 @@ import { supabase } from '../../services/api';
 interface DocumentListProps {
   folderId: string | null;
   isDeletedView?: boolean;
+  canEdit?: boolean;
 }
 
 type SortOption = 'name' | 'created_at' | 'file_size';
@@ -36,7 +37,7 @@ function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
 }
 
-export function DocumentList({ folderId, isDeletedView = false }: DocumentListProps) {
+export function DocumentList({ folderId, isDeletedView = false, canEdit = true }: DocumentListProps) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('created_at');
@@ -163,7 +164,7 @@ export function DocumentList({ folderId, isDeletedView = false }: DocumentListPr
                 ) : (
                   <div className="flex items-center gap-2">
                     <h3 className="truncate text-sm font-medium text-zinc-100">{document.name}</h3>
-                    {!isDeletedView ? <button type="button" className={document.is_favorite ? 'text-amber-300' : 'text-zinc-600'} onClick={() => favoriteMutation.mutate({ id: document.id, value: !document.is_favorite })} aria-label={document.is_favorite ? 'Remove favorite' : 'Add favorite'}>★</button> : null}
+                    {!isDeletedView && canEdit ? <button type="button" className={document.is_favorite ? 'text-amber-300' : 'text-zinc-600'} onClick={() => favoriteMutation.mutate({ id: document.id, value: !document.is_favorite })} aria-label={document.is_favorite ? 'Remove favorite' : 'Add favorite'}>★</button> : null}
                   </div>
                 )}
                 <p className="mt-1 text-xs text-zinc-400">{document.file_type.toUpperCase()} · {formatFileSize(document.file_size)} · {formatDate(document.created_at)}</p>
@@ -171,17 +172,21 @@ export function DocumentList({ folderId, isDeletedView = false }: DocumentListPr
               <div className="flex flex-wrap gap-2">
                 {!isDeletedView ? (
                   <>
-                    <button type="button" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:text-white" onClick={() => { setEditingId(document.id); setEditingName(document.name); }}>Rename</button>
-                    <button type="button" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:border-amber-700 hover:text-amber-300" onClick={() => softDeleteMutation.mutate(document.id)} disabled={softDeleteMutation.isPending}>Move to trash</button>
+                    {canEdit ? (
+                      <>
+                        <button type="button" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:text-white" onClick={() => { setEditingId(document.id); setEditingName(document.name); }}>Rename</button>
+                        <button type="button" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:border-amber-700 hover:text-amber-300" onClick={() => softDeleteMutation.mutate(document.id)} disabled={softDeleteMutation.isPending}>Move to trash</button>
+                      </>
+                    ) : null}
                     <button type="button" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:text-sky-300" onClick={() => handleOpen(document)} disabled={openingId === document.id}>{openingId === document.id ? 'Opening...' : 'Open'}</button>
                     <button type="button" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:text-emerald-300" onClick={() => setInsightsDocumentId(document.id)}>Insights</button>
                   </>
-                ) : (
+                ) : canEdit ? (
                   <>
                     <button type="button" className="rounded-lg border border-emerald-700 px-3 py-1.5 text-xs text-emerald-300" onClick={() => restoreMutation.mutate(document.id)} disabled={restoreMutation.isPending}>Restore</button>
                     <button type="button" className="rounded-lg border border-rose-800 px-3 py-1.5 text-xs text-rose-300" onClick={() => { if (window.confirm('Permanently delete this document? This cannot be undone.')) permanentDeleteMutation.mutate(document.id); }} disabled={permanentDeleteMutation.isPending}>Delete permanently</button>
                   </>
-                )}
+                ) : null}
               </div>
             </div>
           </div>

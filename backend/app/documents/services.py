@@ -31,16 +31,18 @@ class DocumentService:
         target_folder_id: Optional[UUID] = None
 
         if folder_id is not None:
-            folder = await FolderRepository.get_by_id(session, folder_id, profile_id)
-            if folder is None:
-                # Treat invalid folder as not found
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target folder not found")
+            from app.folders.services import FolderService
+
+            await FolderService.require_folder_role(
+                session, folder_id, profile_id, min_role="editor"
+            )
             target_folder_id = folder_id
         else:
             # Find user's uploaded system folder
             uploaded_folder = await FolderRepository.get_system_folder_by_type(session, profile_id, "uploaded")
             if uploaded_folder is None:
-                # Auto-provision system folders if missing on the fly
+                from app.folders.services import FolderService
+
                 system_folders = await FolderService.create_default_system_folders(session, profile_id)
                 uploaded_folder = system_folders[0]
             target_folder_id = uploaded_folder.id
@@ -82,18 +84,37 @@ class DocumentService:
         )
 
     @staticmethod
+    async def _require_document_editor(
+        session: AsyncSession, doc: Document, profile_id: UUID
+    ) -> None:
+        if doc.profile_id == profile_id:
+            return
+        if doc.folder_id is not None:
+            from app.folders.services import FolderService
+
+            await FolderService.require_folder_role(
+                session, doc.folder_id, profile_id, min_role="editor"
+            )
+            return
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+
+    @staticmethod
     async def update_document(session: AsyncSession, doc_id: UUID, update_data: schemas.DocumentUpdate, profile_id: UUID) -> Document:
         doc = await DocumentRepository.get_by_id(session, doc_id, profile_id, include_deleted=True)
         if doc is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
 
-        # If moving folder, verify destination ownership
+        await DocumentService._require_document_editor(session, doc, profile_id)
+
+        # If moving folder, verify destination editor permission
         updates = update_data.model_dump(exclude_none=True)
         new_folder_id = updates.get("folder_id")
         if new_folder_id is not None:
-            dest_folder = await FolderRepository.get_by_id(session, new_folder_id, profile_id)
-            if dest_folder is None:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Destination folder not found")
+            from app.folders.services import FolderService
+
+            await FolderService.require_folder_role(
+                session, new_folder_id, profile_id, min_role="editor"
+            )
 
         updated = await DocumentRepository.update(session, doc, update_data)
         return updated
@@ -103,6 +124,7 @@ class DocumentService:
         doc = await DocumentRepository.get_by_id(session, doc_id, profile_id, include_deleted=False)
         if doc is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        await DocumentService._require_document_editor(session, doc, profile_id)
         return await DocumentRepository.soft_delete(session, doc)
 
     @staticmethod
@@ -110,6 +132,7 @@ class DocumentService:
         doc = await DocumentRepository.get_by_id(session, doc_id, profile_id, include_deleted=True)
         if doc is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        await DocumentService._require_document_editor(session, doc, profile_id)
         if not doc.is_deleted:
             return doc
         return await DocumentRepository.restore(session, doc)
@@ -119,6 +142,7 @@ class DocumentService:
         doc = await DocumentRepository.get_by_id(session, doc_id, profile_id, include_deleted=True)
         if doc is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        await DocumentService._require_document_editor(session, doc, profile_id)
         await DocumentRepository.delete_permanently(session, doc)
 
     @staticmethod

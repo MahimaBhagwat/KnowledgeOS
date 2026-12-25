@@ -3,11 +3,14 @@ from __future__ import annotations
 import uuid
 from typing import List, Optional
 
+from pgvector.sqlalchemy import HALFVEC
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+
+EMBEDDING_DIM = 3072
 
 
 class Note(Base):
@@ -73,6 +76,7 @@ class NoteChunk(Base):
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     embedding_status: Mapped[str] = mapped_column(String(50), nullable=False, default="pending")
+    embedding: Mapped[Optional[List[float]]] = mapped_column(HALFVEC(EMBEDDING_DIM), nullable=True)
 
     note: Mapped["Note"] = relationship("Note", back_populates="chunks")
 

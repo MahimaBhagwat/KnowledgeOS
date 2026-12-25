@@ -107,13 +107,28 @@ class HybridSearchService:
                 semantic_note_hits = []
 
         # 2. Keyword Search in PostgreSQL
+        from sqlalchemy import or_
+        from app.folders.repositories import FolderRepository
+
+        accessible_folders = await FolderRepository.get_accessible_folder_ids(session, profile_id)
+        doc_access_filter = (
+            or_(Document.profile_id == profile_id, Document.folder_id.in_(accessible_folders))
+            if accessible_folders
+            else (Document.profile_id == profile_id)
+        )
+        note_access_filter = (
+            or_(Note.profile_id == profile_id, Note.folder_id.in_(accessible_folders))
+            if accessible_folders
+            else (Note.profile_id == profile_id)
+        )
+
         keyword_doc_hits: List[Tuple[DocumentChunk, Document]] = []
         if include_docs:
             doc_kw_query = (
                 select(DocumentChunk, Document)
                 .join(Document, DocumentChunk.document_id == Document.id)
                 .where(
-                    Document.profile_id == profile_id,
+                    doc_access_filter,
                     Document.is_deleted == False,
                     (DocumentChunk.chunk_text.ilike(f"%{query}%") | Document.name.ilike(f"%{query}%")),
                 )
@@ -131,7 +146,7 @@ class HybridSearchService:
                 select(NoteChunk, Note)
                 .join(Note, NoteChunk.note_id == Note.id)
                 .where(
-                    Note.profile_id == profile_id,
+                    note_access_filter,
                     (NoteChunk.chunk_text.ilike(f"%{query}%") | Note.title.ilike(f"%{query}%")),
                 )
             )

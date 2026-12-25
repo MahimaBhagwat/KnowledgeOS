@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import json
 
@@ -31,7 +31,15 @@ class InsightService:
         if DocumentChunkRepository is None:
             raise RuntimeError("DocumentChunkRepository is not available in this build. Implement app.ingestion.repositories.DocumentChunkRepository before using InsightService.")
 
-        chunks = await DocumentChunkRepository.get_chunks_by_document(session=session, document_id=document_id, profile_id=profile_id)
+        from app.documents.repositories import DocumentRepository
+
+        doc = await DocumentRepository.get_by_id(session=session, doc_id=document_id, profile_id=profile_id)
+        if doc is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+        chunks = await DocumentChunkRepository.get_chunks_by_document(
+            session=session, document_id=document_id, profile_id=doc.profile_id
+        )
         if not chunks:
             return {
                 "document_id": str(document_id),

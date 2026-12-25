@@ -88,17 +88,19 @@ async def main():
             assert chunk.embedding_status == "ready", f"Expected embedding_status 'ready', got '{chunk.embedding_status}'"
             assert "Project Chronos" in chunk.chunk_text
 
-    # 3. Verify ChromaDB vector persistence
-    print("\n--- STEP 3: Verifying ChromaDB vectors ---")
+    # 3. Verify pgvector persistence
+    print("\n--- STEP 3: Verifying pgvector vectors ---")
     vector_store = VectorStoreManager()
     query_emb = generate_query_embedding("What message broker does Project Chronos use?")
-    search_results = vector_store.similarity_search_notes(
-        query_embedding=query_emb,
-        profile_id=test_profile_id,
-        top_k=5,
-    )
-    print(f"Found {len(search_results)} matching note vector results in ChromaDB")
-    assert len(search_results) > 0, "Expected ChromaDB to find note vector"
+    async with async_session_factory() as session:
+        search_results = await vector_store.similarity_search_notes(
+            session=session,
+            query_embedding=query_emb,
+            profile_id=test_profile_id,
+            top_k=5,
+        )
+    print(f"Found {len(search_results)} matching note vector results in pgvector")
+    assert len(search_results) > 0, "Expected pgvector to find note vector"
     top_hit = search_results[0]
     print(f"  Top vector metadata: {top_hit['metadata']}")
     assert top_hit["metadata"].get("source_type") == "note", "Expected source_type='note' in metadata"
@@ -191,13 +193,15 @@ async def main():
             assert len(remaining_chunks) == 0, f"Expected 0 chunks remaining, got {len(remaining_chunks)}"
             print("[OK] PostgreSQL note chunks deleted")
 
-        remaining_vectors = vector_store.similarity_search_notes(
-            query_embedding=query_emb,
-            profile_id=test_profile_id,
-            top_k=5,
-        )
+        async with async_session_factory() as session:
+            remaining_vectors = await vector_store.similarity_search_notes(
+                session=session,
+                query_embedding=query_emb,
+                profile_id=test_profile_id,
+                top_k=5,
+            )
         assert len(remaining_vectors) == 0, f"Expected 0 vectors remaining, got {len(remaining_vectors)}"
-        print("[OK] ChromaDB note vectors deleted")
+        print("[OK] pgvector note vectors deleted")
 
         # Cleanup chat session
         await client.delete(f"/api/v1/chat/sessions/{chat_session_id}")

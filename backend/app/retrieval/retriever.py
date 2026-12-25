@@ -113,7 +113,8 @@ class SemanticRetriever:
         document in PostgreSQL and expands the context with neighboring chunks
         when adjacent chunks exist in the same document.
         """
-        vector_results = self._get_vector_store().similarity_search(
+        vector_results = await self._get_vector_store().similarity_search(
+            session=session,
             query_embedding=query_embedding,
             profile_id=profile_id,
             top_k=top_k,
@@ -159,7 +160,7 @@ class SemanticRetriever:
             chunks = await DocumentChunkRepository.get_chunks_by_document(
                 session,
                 document_id=document_id,
-                profile_id=profile_id,
+                profile_id=document.profile_id,
                 version=version_value,
             )
             if not chunks:

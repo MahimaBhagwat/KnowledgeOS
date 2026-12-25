@@ -117,7 +117,8 @@ class NoteRetriever:
         if not query_embedding:
             return []
 
-        vector_results = self._get_vector_store().similarity_search_notes(
+        vector_results = await self._get_vector_store().similarity_search_notes(
+            session=session,
             query_embedding=query_embedding,
             profile_id=profile_id,
             top_k=top_k,
@@ -146,15 +147,25 @@ class NoteRetriever:
 
         contexts_by_chunk_id: Dict[UUID, NoteRetrieverContext] = {}
 
+        from app.folders.repositories import FolderRepository
+
+        accessible_folders = set(
+            await FolderRepository.get_accessible_folder_ids(session, profile_id)
+        )
+
         for note_id, note_hits in grouped_by_note.items():
             note = await NoteRepository.get_by_id(session, note_id)
-            if note is None or getattr(note, "profile_id", None) != profile_id:
+            if note is None:
+                continue
+            is_owner = getattr(note, "profile_id", None) == profile_id
+            is_shared_member = note.folder_id is not None and note.folder_id in accessible_folders
+            if not (is_owner or is_shared_member):
                 continue
 
             chunks = await NoteChunkRepository.get_chunks_by_note(
                 session,
                 note_id=note_id,
-                profile_id=profile_id,
+                profile_id=note.profile_id,
             )
             if not chunks:
                 continue

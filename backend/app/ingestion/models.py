@@ -7,6 +7,7 @@ Defines the DocumentChunk model for storing parsed and chunked document content.
 from typing import Optional
 from uuid import UUID
 
+from pgvector.sqlalchemy import HALFVEC
 from sqlalchemy import (
     Column,
     ForeignKey,
@@ -18,6 +19,8 @@ from sqlalchemy import (
 from sqlalchemy.sql import func
 
 from app.core.database import Base
+
+EMBEDDING_DIM = 3072
 
 
 class DocumentChunk(Base):
@@ -69,3 +72,4 @@ class DocumentChunk(Base):
         nullable=False,
         default="pending",
     )
+    embedding = Column(HALFVEC(EMBEDDING_DIM), nullable=True)

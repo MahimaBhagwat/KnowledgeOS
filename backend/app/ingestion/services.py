@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from typing import List, Optional, Sequence
 from uuid import UUID
@@ -120,7 +120,8 @@ class IngestionService:
             for chunk in created_chunks:
                 chunk.embedding_status = "ready"
 
-            self._get_vector_store().add_document_chunks(
+            await self._get_vector_store().add_document_chunks(
+                session=session,
                 document_id=document_id,
                 profile_id=profile_id,
                 chunks=created_chunks,
@@ -159,7 +160,10 @@ class IngestionService:
                     await session.rollback()
 
                 try:
-                    self._get_vector_store().delete_document_vectors(document_id)
+                    await self._get_vector_store().delete_document_vectors(
+                        session=session,
+                        document_id=document_id,
+                    )
                 except Exception:
                     pass
 

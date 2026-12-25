@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from typing import List
 
@@ -6,7 +6,7 @@ import litellm
 
 from app.core.config import settings
 
-_DEFAULT_EMBEDDING_MODEL = "gemini/text-embedding-004"
+_DEFAULT_EMBEDDING_MODEL = "gemini/gemini-embedding-001"
 
 
 def _resolve_embedding_model() -> str:

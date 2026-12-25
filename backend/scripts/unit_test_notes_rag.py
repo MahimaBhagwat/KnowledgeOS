@@ -18,14 +18,12 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 # Setup mock environment before app imports
-temp_chroma = tempfile.mkdtemp()
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost:5432/testdb")
 os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
 os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
 os.environ.setdefault("SUPABASE_ANON_KEY", "test-anon-key")
 os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret")
 os.environ.setdefault("SUPABASE_STORAGE_BUCKET", "test-bucket")
-os.environ.setdefault("CHROMA_PERSIST_DIRECTORY", temp_chroma)
 os.environ.setdefault("LLM_PROVIDER", "litellm")
 os.environ.setdefault("LLM_API_KEY", "test-api-key")
 os.environ.setdefault("LLM_CHAT_MODEL_NAME", "gpt-4o-mini")

@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 from uuid import UUID
@@ -65,7 +65,8 @@ class NoteIngestionService:
 
             embeddings = generate_embeddings([chunk.chunk_text for chunk in created_chunks])
 
-            self._get_vector_store().add_note_chunks(
+            await self._get_vector_store().add_note_chunks(
+                session=session,
                 note_id=note.id,
                 profile_id=note.profile_id,
                 chunks=created_chunks,
@@ -91,7 +92,10 @@ class NoteIngestionService:
                     await session.rollback()
 
                 try:
-                    self._get_vector_store().delete_note_vectors(note.id)
+                    await self._get_vector_store().delete_note_vectors(
+                        session=session,
+                        note_id=note.id,
+                    )
                 except Exception:
                     pass
 
@@ -105,9 +109,12 @@ class NoteIngestionService:
         note_id: UUID,
         profile_id: UUID,
     ) -> None:
-        """Delete vector embeddings in ChromaDB and chunk records in PostgreSQL."""
+        """Delete vector embeddings and chunk records in PostgreSQL."""
         try:
-            self._get_vector_store().delete_note_vectors(note_id)
+            await self._get_vector_store().delete_note_vectors(
+                session=session,
+                note_id=note_id,
+            )
         except Exception:
             pass
 
@@ -134,6 +141,13 @@ class NoteService:
         ingest_rag: bool = True,
     ) -> Note:
         """Create a quick note owned by profile_id and index it into RAG."""
+        if folder_id is not None:
+            from app.folders.services import FolderService
+
+            await FolderService.require_folder_role(
+                session, folder_id, profile_id, min_role="editor"
+            )
+
         note = await NoteRepository.create(
             session=session,
             profile_id=profile_id,
@@ -155,17 +169,26 @@ class NoteService:
 
     @staticmethod
     async def delete_note(session: AsyncSession, profile_id: UUID, note_id: UUID) -> None:
-        """Delete a note owned by profile_id, including its vectors and chunks."""
+        """Delete a note if owned by profile_id or user has editor role on its folder."""
         note = await NoteRepository.get_by_id(session=session, note_id=note_id)
-        if note is None or getattr(note, "profile_id", None) != profile_id:
+        if note is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")
+
+        if getattr(note, "profile_id", None) != profile_id:
+            if note.folder_id is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")
+            from app.folders.services import FolderService
+
+            await FolderService.require_folder_role(
+                session, note.folder_id, profile_id, min_role="editor"
+            )
 
         # Cleanup vector store and chunk records
         ingestion_service = NoteIngestionService()
         await ingestion_service.delete_note_vectors_and_chunks(
             session=session,
             note_id=note_id,
-            profile_id=profile_id,
+            profile_id=note.profile_id,
         )
 
         await NoteRepository.delete(session=session, note=note)

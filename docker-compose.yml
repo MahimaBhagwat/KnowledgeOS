@@ -1,4 +1,4 @@
-﻿version: '3.8'
+version: '3.8'
 
 services:
   backend:
@@ -13,10 +13,8 @@ services:
     # container uses internal consistent paths. The env_file still provides
     # secrets like SUPABASE_*/LLM_* without hardcoding them here.
     environment:
-      CHROMA_PERSIST_DIRECTORY: /data/chroma
       UPLOADS_DIR: /data/uploads
     volumes:
-      - chroma_data:/data/chroma
       - uploads_data:/data/uploads
     restart: unless-stopped
     healthcheck:
@@ -26,7 +24,5 @@ services:
       retries: 5
 
 volumes:
-  chroma_data:
-    name: knowledgeos_chroma_data
   uploads_data:
     name: knowledgeos_uploads_data

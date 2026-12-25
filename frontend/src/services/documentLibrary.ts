@@ -1,5 +1,12 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from './api';
-import type { DocumentItem, FolderItem } from '../types/documents';
+import type {
+  DocumentItem,
+  FolderInvite,
+  FolderInviteResult,
+  FolderItem,
+  FolderMember,
+  FolderRole,
+} from '../types/documents';
 
 export const foldersQueryKey = ['folders'] as const;
 export const documentsQueryKey = (folderId: string, isDeleted = false) => ['documents', folderId, { isDeleted }] as const;
@@ -68,4 +75,39 @@ export async function createFolder(name: string): Promise<FolderItem> {
 
 export async function renameFolder(folderId: string, name: string): Promise<FolderItem> {
   return apiPatch<FolderItem>(`/folders/${folderId}`, { name });
+}
+
+export async function listFolderMembers(folderId: string): Promise<FolderMember[]> {
+  return apiGet<FolderMember[]>(`/folders/${folderId}/members`);
+}
+
+export async function updateFolderMemberRole(
+  folderId: string,
+  memberProfileId: string,
+  role: FolderRole
+): Promise<FolderMember> {
+  return apiPatch<FolderMember>(`/folders/${folderId}/members/${memberProfileId}`, { role });
+}
+
+export async function removeFolderMember(folderId: string, memberProfileId: string): Promise<void> {
+  await apiDelete<void>(`/folders/${folderId}/members/${memberProfileId}`);
+}
+
+export async function createFolderInvite(
+  folderId: string,
+  payload: { role: FolderRole; invited_email?: string; expires_in_days?: number }
+): Promise<FolderInviteResult> {
+  return apiPost<FolderInviteResult>(`/folders/${folderId}/invites`, payload);
+}
+
+export async function listFolderInvites(folderId: string): Promise<FolderInvite[]> {
+  return apiGet<FolderInvite[]>(`/folders/${folderId}/invites`);
+}
+
+export async function deleteFolderInvite(folderId: string, inviteId: string): Promise<void> {
+  await apiDelete<void>(`/folders/${folderId}/invites/${inviteId}`);
+}
+
+export async function joinFolderByCode(inviteCode: string): Promise<FolderItem> {
+  return apiPost<FolderItem>(`/folders/join/${encodeURIComponent(inviteCode)}`);
 }

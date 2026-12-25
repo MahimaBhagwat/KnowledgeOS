@@ -16,8 +16,6 @@ class Settings(BaseSettings):
     supabase_jwt_secret: SecretStr = Field(..., validation_alias="SUPABASE_JWT_SECRET")
     supabase_storage_bucket: str = Field(..., validation_alias="SUPABASE_STORAGE_BUCKET")
 
-    chroma_persist_directory: DirectoryPath = Field(..., validation_alias="CHROMA_PERSIST_DIRECTORY")
-
     llm_provider: str = Field(..., validation_alias="LLM_PROVIDER")
     llm_api_key: SecretStr = Field(..., validation_alias="LLM_API_KEY")
     llm_chat_model_name: str = Field(..., validation_alias="LLM_CHAT_MODEL_NAME")

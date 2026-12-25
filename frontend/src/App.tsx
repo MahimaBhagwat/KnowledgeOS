@@ -12,6 +12,7 @@ import { Chat } from './pages/Chat';
 import { Notes } from './pages/Notes';
 import { Profile } from './pages/Profile';
 import { Settings } from './pages/Settings';
+import { JoinFolder } from './pages/JoinFolder';
 
 import {
   LayoutDashboard,
@@ -126,6 +127,7 @@ export default function App() {
               <Route path="notes" element={<Notes />} />
               <Route path="profile" element={<Profile />} />
               <Route path="settings" element={<Settings />} />
+              <Route path="join/:code" element={<JoinFolder />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
